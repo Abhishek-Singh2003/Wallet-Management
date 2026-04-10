@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!--
+        Changeset 001 — wallets table (MySQL)
+        - id: VARCHAR(36) — MySQL has no native UUID type; Hibernate @UuidGenerator
+          stores the UUID as a 36-char string (e.g. "3fa85f64-5717-4562-b3fc-2c963f66afa6")
+        - balance: DECIMAL(19,4), CHECK >= 0
+        - currency: CHAR(3), ISO-4217
+        - status: VARCHAR(20), ACTIVE | SUSPENDED | CLOSED
+        - version: BIGINT for optimistic locking (@Version)
+        - created_at / updated_at: DATETIME(6) — microsecond precision
+    -->
+    <changeSet id="001" author="wallet-service">
+
+        <createTable tableName="wallets" remarks="Stores wallet accounts and their current balance">
+            <column name="id" type="VARCHAR(36)" remarks="UUID stored as string — surrogate PK">
+                <constraints primaryKey="true"
+                             primaryKeyName="pk_wallets"
+                             nullable="false"/>
+            </column>
+            <column name="owner_id" type="VARCHAR(36)"
+                    remarks="External user UUID — one wallet per owner">
+                <constraints nullable="false"
+                             unique="true"
+                             uniqueConstraintName="uq_wallets_owner_id"/>
+            </column>
+            <column name="balance" type="DECIMAL(19,4)" defaultValueNumeric="0.0000"
+                    remarks="Current balance; enforced non-negative by CHECK constraint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency" type="CHAR(3)"
+                    remarks="ISO-4217 currency code, e.g. USD, EUR">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(20)" defaultValue="ACTIVE"
+                    remarks="Wallet lifecycle: ACTIVE | SUSPENDED | CLOSED">
+                <constraints nullable="false"/>
+            </column>
+            <column name="version" type="BIGINT" defaultValueNumeric="0"
+                    remarks="Optimistic lock counter — incremented by Hibernate on every UPDATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="DATETIME(6)" defaultValueComputed="NOW(6)"
+                    remarks="Row creation timestamp (UTC)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="DATETIME(6)" defaultValueComputed="NOW(6)"
+                    remarks="Last modification timestamp — auto-updated by trigger in changeset 003">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <!-- MySQL 8.0+ supports CHECK constraints -->
+        <sql dbms="mysql">
+            ALTER TABLE wallets
+                ADD CONSTRAINT chk_wallets_balance_non_negative CHECK (balance >= 0);
+        </sql>
+
+        <sql dbms="mysql">
+            ALTER TABLE wallets
+                ADD CONSTRAINT chk_wallets_status
+                CHECK (status IN ('ACTIVE', 'SUSPENDED', 'CLOSED'));
+        </sql>
+
+        <!-- Index: owner_id lookup (most common read path) -->
+        <createIndex tableName="wallets" indexName="idx_wallets_owner_id" unique="true">
+            <column name="owner_id"/>
+        </createIndex>
+
+        <!-- Index: filter by status -->
+        <createIndex tableName="wallets" indexName="idx_wallets_status">
+            <column name="status"/>
+        </createIndex>
+
+        <rollback>
+            <dropTable tableName="wallets"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

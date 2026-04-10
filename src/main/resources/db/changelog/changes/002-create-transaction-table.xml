@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!--
+        Changeset 002 — transactions table (MySQL)
+        - id / wallet_id: VARCHAR(36) UUID strings
+        - type: VARCHAR(10), CHECK IN ('DEPOSIT','WITHDRAW')
+        - amount: DECIMAL(19,4), CHECK > 0
+        - balance_after: DECIMAL(19,4) — snapshot of balance after this tx
+        - reference_id: VARCHAR(100) — idempotency key, unique per wallet
+        - created_at: DATETIME(6), immutable
+        Note: MySQL does not support partial (WHERE) indexes.
+              The unique index on (wallet_id, reference_id) covers all rows;
+              application layer skips the check when reference_id is NULL.
+    -->
+    <changeSet id="002" author="wallet-service">
+
+        <createTable tableName="transactions" remarks="Immutable ledger of all wallet movements">
+            <column name="id" type="VARCHAR(36)" remarks="UUID primary key">
+                <constraints primaryKey="true"
+                             primaryKeyName="pk_transactions"
+                             nullable="false"/>
+            </column>
+            <column name="wallet_id" type="VARCHAR(36)" remarks="FK to wallets.id">
+                <constraints nullable="false"/>
+            </column>
+            <column name="type" type="VARCHAR(10)" remarks="DEPOSIT or WITHDRAW">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(19,4)" remarks="Always positive">
+                <constraints nullable="false"/>
+            </column>
+            <column name="balance_after" type="DECIMAL(19,4)"
+                    remarks="Wallet balance snapshot after this transaction">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="VARCHAR(255)"/>
+            <column name="reference_id" type="VARCHAR(100)"
+                    remarks="Caller idempotency key — unique per wallet when provided"/>
+            <column name="created_at" type="DATETIME(6)" defaultValueComputed="NOW(6)"
+                    remarks="Immutable creation timestamp">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <!-- FK: wallet_id → wallets(id) ON DELETE CASCADE -->
+        <addForeignKeyConstraint
+                constraintName="fk_transactions_wallet_id"
+                baseTableName="transactions"
+                baseColumnNames="wallet_id"
+                referencedTableName="wallets"
+                referencedColumnNames="id"
+                onDelete="CASCADE"
+                onUpdate="NO ACTION"/>
+
+        <!-- CHECK constraints (MySQL 8.0+) -->
+        <sql dbms="mysql">
+            ALTER TABLE transactions
+                ADD CONSTRAINT chk_transactions_type
+                CHECK (type IN ('DEPOSIT', 'WITHDRAW'));
+        </sql>
+
+        <sql dbms="mysql">
+            ALTER TABLE transactions
+                ADD CONSTRAINT chk_transactions_amount_positive
+                CHECK (amount > 0);
+        </sql>
+
+        <sql dbms="mysql">
+            ALTER TABLE transactions
+                ADD CONSTRAINT chk_transactions_balance_after_non_negative
+                CHECK (balance_after >= 0);
+        </sql>
+
+        <!--
+            Idempotency index: unique on (wallet_id, reference_id).
+            MySQL does not support partial/filtered indexes, so this covers all rows.
+            The service layer only queries this index when reference_id is non-null/non-blank.
+        -->
+        <createIndex tableName="transactions"
+                     indexName="uq_transactions_wallet_reference"
+                     unique="true">
+            <column name="wallet_id"/>
+            <column name="reference_id"/>
+        </createIndex>
+
+        <!-- Composite index for paginated history queries -->
+        <createIndex tableName="transactions"
+                     indexName="idx_transactions_wallet_id_created_at">
+            <column name="wallet_id"/>
+            <column name="created_at" descending="true"/>
+        </createIndex>
+
+        <!-- Index for type-filtered queries per wallet -->
+        <createIndex tableName="transactions"
+                     indexName="idx_transactions_type_wallet_id">
+            <column name="type"/>
+            <column name="wallet_id"/>
+        </createIndex>
+
+        <rollback>
+            <dropTable tableName="transactions"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

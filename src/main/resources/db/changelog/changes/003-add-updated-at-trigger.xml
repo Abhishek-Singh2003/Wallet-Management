@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!--
+        Changeset 003 — auto-update trigger for wallets.updated_at (MySQL)
+        MySQL trigger syntax differs from PostgreSQL PL/pgSQL.
+        SET NEW.updated_at = NOW(6) runs before every UPDATE on the wallets table.
+    -->
+    <changeSet id="003" author="wallet-service" runOnChange="false">
+
+        <sql dbms="mysql" splitStatements="false">
+            CREATE TRIGGER trg_wallets_set_updated_at
+                BEFORE UPDATE ON wallets
+                FOR EACH ROW
+                SET NEW.updated_at = NOW(6);
+        </sql>
+
+        <rollback>
+            <sql dbms="mysql">
+                DROP TRIGGER IF EXISTS trg_wallets_set_updated_at;
+            </sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

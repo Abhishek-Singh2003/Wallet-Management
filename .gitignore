@@ -1,0 +1,14 @@
+# Build
+target/
+
+# Secrets
+.env
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db

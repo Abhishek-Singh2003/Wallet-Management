@@ -1,0 +1,501 @@
+{
+  "info": {
+    "_postman_id": "wallet-service-collection-v1",
+    "name": "Wallet Service API",
+    "description": "Complete API collection for the Wallet Service.\n\n**Base URL:** `{{baseUrl}}`\n\n**Setup:**\n1. Import this collection into Postman\n2. Create an environment with variable `baseUrl` = `http://localhost:8080/api`\n3. Run 'Create Wallet' first to get a `walletId`, then use it in subsequent requests\n\n**Concurrency note:** Deposit and Withdraw endpoints use pessimistic row-level locking. Supply a unique `referenceId` for idempotent processing.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api",
+      "type": "string"
+    },
+    {
+      "key": "walletId",
+      "value": "",
+      "type": "string",
+      "description": "Set automatically by the 'Create Wallet' request"
+    },
+    {
+      "key": "ownerId",
+      "value": "550e8400-e29b-41d4-a716-446655440000",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Wallet Management",
+      "description": "Create and query wallets",
+      "item": [
+        {
+          "name": "Create Wallet",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set('walletId', body.id);",
+                  "    pm.test('Wallet created with zero balance', () => {",
+                  "        pm.expect(body.balance).to.equal(0);",
+                  "        pm.expect(body.status).to.equal('ACTIVE');",
+                  "        pm.expect(body.currency).to.equal('USD');",
+                  "    });",
+                  "    console.log('walletId set to:', body.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ownerId\": \"{{ownerId}}\",\n  \"currency\": \"USD\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallets",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "wallets"]
+            },
+            "description": "Creates a new wallet for the given owner with a zero starting balance.\n\n**Expected:** 201 Created\n\nThe `walletId` is automatically saved to the collection variable for use in subsequent requests."
+          },
+          "response": [
+            {
+              "name": "201 Created — Wallet created",
+              "status": "Created",
+              "code": 201,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"id\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n  \"ownerId\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"balance\": 0.0000,\n  \"currency\": \"USD\",\n  \"status\": \"ACTIVE\",\n  \"createdAt\": \"2024-01-15T10:00:00Z\",\n  \"updatedAt\": \"2024-01-15T10:00:00Z\"\n}"
+            },
+            {
+              "name": "400 Bad Request — Invalid currency",
+              "status": "Bad Request",
+              "code": 400,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"status\": 400,\n  \"message\": \"Validation failed\",\n  \"errors\": {\n    \"currency\": \"Currency must be uppercase letters\"\n  },\n  \"timestamp\": \"2024-01-15T10:00:00Z\"\n}"
+            },
+            {
+              "name": "409 Conflict — Wallet already exists",
+              "status": "Conflict",
+              "code": 409,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"status\": 409,\n  \"message\": \"Wallet already exists for owner: 550e8400-e29b-41d4-a716-446655440000\",\n  \"timestamp\": \"2024-01-15T10:00:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get Wallet by ID",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallets/{{walletId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "wallets", "{{walletId}}"]
+            },
+            "description": "Returns full wallet details including balance, currency, status, and timestamps."
+          },
+          "response": [
+            {
+              "name": "200 OK — Wallet found",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"id\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n  \"ownerId\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"balance\": 1000.0000,\n  \"currency\": \"USD\",\n  \"status\": \"ACTIVE\",\n  \"createdAt\": \"2024-01-15T10:00:00Z\",\n  \"updatedAt\": \"2024-01-15T10:30:00Z\"\n}"
+            },
+            {
+              "name": "404 Not Found",
+              "status": "Not Found",
+              "code": 404,
+              "body": "{\n  \"status\": 404,\n  \"message\": \"Wallet not found: 3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n  \"timestamp\": \"2024-01-15T10:00:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get Wallet by Owner ID",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallets/owner/{{ownerId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "wallets", "owner", "{{ownerId}}"]
+            },
+            "description": "Looks up the wallet by owner UUID. Useful when you know the user ID but not the wallet ID."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"id\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n  \"ownerId\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"balance\": 1000.0000,\n  \"currency\": \"USD\",\n  \"status\": \"ACTIVE\",\n  \"createdAt\": \"2024-01-15T10:00:00Z\",\n  \"updatedAt\": \"2024-01-15T10:30:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get Balance",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallets/{{walletId}}/balance",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "wallets", "{{walletId}}", "balance"]
+            },
+            "description": "Lightweight read-only balance check. No lock acquired — safe for high-frequency polling."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"walletId\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n  \"balance\": 1000.0000,\n  \"currency\": \"USD\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Transactions",
+      "description": "Deposit, withdraw, and view transaction history",
+      "item": [
+        {
+          "name": "Deposit Funds",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Deposit successful', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.type).to.equal('DEPOSIT');",
+                  "    pm.expect(body.amount).to.be.above(0);",
+                  "    pm.expect(body.balanceAfter).to.be.above(0);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 1000.00,\n  \"description\": \"Salary payment\",\n  \"referenceId\": \"payroll-jan-2024\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallets/{{walletId}}/deposit",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "wallets", "{{walletId}}", "deposit"]
+            },
+            "description": "Credits the wallet with the specified amount.\n\n**Idempotency:** The `referenceId` field is optional. When provided, submitting the same `referenceId` twice returns HTTP 409 instead of processing the deposit again.\n\n**Concurrency:** Acquires a `SELECT … FOR UPDATE` row lock. Safe under 1000+ concurrent requests."
+          },
+          "response": [
+            {
+              "name": "200 OK — Deposit successful",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"id\": \"7c9e6679-7425-40de-944b-e07fc1f90ae7\",\n  \"walletId\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n  \"type\": \"DEPOSIT\",\n  \"amount\": 1000.0000,\n  \"balanceAfter\": 1000.0000,\n  \"currency\": \"USD\",\n  \"description\": \"Salary payment\",\n  \"referenceId\": \"payroll-jan-2024\",\n  \"createdAt\": \"2024-01-15T10:30:00Z\"\n}"
+            },
+            {
+              "name": "400 Bad Request — Zero amount",
+              "status": "Bad Request",
+              "code": 400,
+              "body": "{\n  \"status\": 400,\n  \"message\": \"Validation failed\",\n  \"errors\": {\n    \"amount\": \"Amount must be greater than zero\"\n  },\n  \"timestamp\": \"2024-01-15T10:30:00Z\"\n}"
+            },
+            {
+              "name": "409 Conflict — Duplicate referenceId",
+              "status": "Conflict",
+              "code": 409,
+              "body": "{\n  \"status\": 409,\n  \"message\": \"Transaction with referenceId 'payroll-jan-2024' already processed.\",\n  \"timestamp\": \"2024-01-15T10:30:00Z\"\n}"
+            },
+            {
+              "name": "422 Unprocessable — Wallet not ACTIVE",
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "body": "{\n  \"status\": 422,\n  \"message\": \"Wallet 3fa85f64-5717-4562-b3fc-2c963f66afa6 is SUSPENDED. Only ACTIVE wallets can process transactions.\",\n  \"timestamp\": \"2024-01-15T10:30:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Withdraw Funds",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Withdrawal successful or insufficient funds', () => {",
+                  "    pm.expect([200, 422]).to.include(pm.response.code);",
+                  "    if (pm.response.code === 200) {",
+                  "        const body = pm.response.json();",
+                  "        pm.expect(body.type).to.equal('WITHDRAW');",
+                  "        pm.expect(body.balanceAfter).to.be.at.least(0);",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 200.00,\n  \"description\": \"Rent payment\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallets/{{walletId}}/withdraw",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "wallets", "{{walletId}}", "withdraw"]
+            },
+            "description": "Debits the wallet by the specified amount.\n\nFails with **422** if the balance is insufficient. The balance check and deduction are atomic — no overdraft is possible even under concurrent requests."
+          },
+          "response": [
+            {
+              "name": "200 OK — Withdrawal successful",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"id\": \"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\n  \"walletId\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n  \"type\": \"WITHDRAW\",\n  \"amount\": 200.0000,\n  \"balanceAfter\": 800.0000,\n  \"currency\": \"USD\",\n  \"description\": \"Rent payment\",\n  \"referenceId\": null,\n  \"createdAt\": \"2024-01-15T11:00:00Z\"\n}"
+            },
+            {
+              "name": "422 Unprocessable — Insufficient funds",
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "body": "{\n  \"status\": 422,\n  \"message\": \"Insufficient funds. Available: 50.0000 USD, requested: 200.0000\",\n  \"timestamp\": \"2024-01-15T11:00:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get Transaction History",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallets/{{walletId}}/transactions?page=0&size=20&sort=createdAt,desc",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "wallets", "{{walletId}}", "transactions"],
+              "query": [
+                { "key": "page", "value": "0", "description": "Zero-based page number" },
+                { "key": "size", "value": "20", "description": "Page size (default 20)" },
+                { "key": "sort", "value": "createdAt,desc", "description": "Sort field and direction" }
+              ]
+            },
+            "description": "Returns a paginated list of all transactions for the wallet, newest first."
+          },
+          "response": [
+            {
+              "name": "200 OK — Transaction page",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"content\": [\n    {\n      \"id\": \"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\n      \"walletId\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n      \"type\": \"WITHDRAW\",\n      \"amount\": 200.0000,\n      \"balanceAfter\": 800.0000,\n      \"currency\": \"USD\",\n      \"description\": \"Rent payment\",\n      \"referenceId\": null,\n      \"createdAt\": \"2024-01-15T11:00:00Z\"\n    },\n    {\n      \"id\": \"7c9e6679-7425-40de-944b-e07fc1f90ae7\",\n      \"walletId\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n      \"type\": \"DEPOSIT\",\n      \"amount\": 1000.0000,\n      \"balanceAfter\": 1000.0000,\n      \"currency\": \"USD\",\n      \"description\": \"Salary payment\",\n      \"referenceId\": \"payroll-jan-2024\",\n      \"createdAt\": \"2024-01-15T10:30:00Z\"\n    }\n  ],\n  \"pageable\": {\n    \"pageNumber\": 0,\n    \"pageSize\": 20,\n    \"sort\": { \"sorted\": true, \"direction\": \"DESC\", \"property\": \"createdAt\" }\n  },\n  \"totalElements\": 2,\n  \"totalPages\": 1,\n  \"last\": true,\n  \"first\": true\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Unified Operation API",
+      "description": "Single endpoint for both DEPOSIT and WITHDRAW operations",
+      "item": [
+        {
+          "name": "Deposit via Unified Endpoint",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"walletId\": \"{{walletId}}\",\n  \"operationType\": \"DEPOSIT\",\n  \"amount\": 500\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallet",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "wallet"]
+            },
+            "description": "Unified endpoint — set `operationType` to `DEPOSIT` or `WITHDRAW`."
+          },
+          "response": [
+            {
+              "name": "200 OK — Deposit",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"walletId\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n  \"operationType\": \"DEPOSIT\",\n  \"amount\": 500.0000,\n  \"balance\": 1500.0000,\n  \"currency\": \"USD\",\n  \"transactionId\": \"b2c3d4e5-f6a7-8901-bcde-f12345678901\",\n  \"processedAt\": \"2024-01-15T12:00:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Withdraw via Unified Endpoint",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"walletId\": \"{{walletId}}\",\n  \"operationType\": \"WITHDRAW\",\n  \"amount\": 100\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallet",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "wallet"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK — Withdraw",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"walletId\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n  \"operationType\": \"WITHDRAW\",\n  \"amount\": 100.0000,\n  \"balance\": 1400.0000,\n  \"currency\": \"USD\",\n  \"transactionId\": \"c3d4e5f6-a7b8-9012-cdef-123456789012\",\n  \"processedAt\": \"2024-01-15T12:05:00Z\"\n}"
+            },
+            {
+              "name": "422 Insufficient Funds",
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "body": "{\n  \"status\": 422,\n  \"message\": \"Insufficient funds. Available: 50.0000 USD, requested: 100.0000\",\n  \"timestamp\": \"2024-01-15T12:05:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get Balance via Unified Endpoint",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallets/{{walletId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "wallets", "{{walletId}}"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"walletId\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n  \"balance\": 1400.0000,\n  \"currency\": \"USD\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Error Cases",
+      "description": "Requests that demonstrate error handling",
+      "item": [
+        {
+          "name": "Wallet Not Found (404)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallets/00000000-0000-0000-0000-000000000000",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "wallets", "00000000-0000-0000-0000-000000000000"]
+            }
+          },
+          "response": [
+            {
+              "name": "404 Not Found",
+              "status": "Not Found",
+              "code": 404,
+              "body": "{\n  \"status\": 404,\n  \"message\": \"Wallet not found: 00000000-0000-0000-0000-000000000000\",\n  \"timestamp\": \"2024-01-15T10:00:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Invalid JSON Body (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{invalid json here}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallets",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "wallets"]
+            }
+          },
+          "response": [
+            {
+              "name": "400 Bad Request — Malformed JSON",
+              "status": "Bad Request",
+              "code": 400,
+              "body": "{\n  \"status\": 400,\n  \"message\": \"An unexpected error occurred\",\n  \"timestamp\": \"2024-01-15T10:00:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Negative Amount (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": -100,\n  \"description\": \"test\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallets/{{walletId}}/deposit",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "wallets", "{{walletId}}", "deposit"]
+            }
+          },
+          "response": [
+            {
+              "name": "400 Bad Request — Negative amount",
+              "status": "Bad Request",
+              "code": 400,
+              "body": "{\n  \"status\": 400,\n  \"message\": \"Validation failed\",\n  \"errors\": {\n    \"amount\": \"Amount must be greater than zero\"\n  },\n  \"timestamp\": \"2024-01-15T10:00:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Insufficient Funds (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 999999999.00,\n  \"description\": \"Attempt to overdraft\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallets/{{walletId}}/withdraw",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "wallets", "{{walletId}}", "withdraw"]
+            }
+          },
+          "response": [
+            {
+              "name": "422 Insufficient Funds",
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "body": "{\n  \"status\": 422,\n  \"message\": \"Insufficient funds. Available: 800.0000 USD, requested: 999999999.00\",\n  \"timestamp\": \"2024-01-15T10:00:00Z\"\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

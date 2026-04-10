@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!--
+        Changeset 004 — performance indexes (MySQL)
+        MySQL does not support:
+          - BRIN indexes (PostgreSQL-only)
+          - INCLUDE (covering) clause on indexes
+          - Partial/filtered indexes (WHERE clause)
+        All indexes here are standard B-tree, which MySQL InnoDB uses by default.
+    -->
+    <changeSet id="004" author="wallet-service">
+
+        <!-- Composite index: currency + status for reporting queries -->
+        <createIndex tableName="wallets" indexName="idx_wallets_currency_status">
+            <column name="currency"/>
+            <column name="status"/>
+        </createIndex>
+
+        <!-- Index: created_at for time-range scans on wallets -->
+        <createIndex tableName="wallets" indexName="idx_wallets_created_at">
+            <column name="created_at"/>
+        </createIndex>
+
+        <!-- Index: created_at for date-range reporting on transactions -->
+        <createIndex tableName="transactions" indexName="idx_transactions_created_at">
+            <column name="created_at"/>
+        </createIndex>
+
+        <rollback>
+            <dropIndex tableName="wallets" indexName="idx_wallets_currency_status"/>
+            <dropIndex tableName="wallets" indexName="idx_wallets_created_at"/>
+            <dropIndex tableName="transactions" indexName="idx_transactions_created_at"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

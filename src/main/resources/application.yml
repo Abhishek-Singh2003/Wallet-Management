@@ -1,0 +1,73 @@
+spring:
+  datasource:
+    url:               ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/wallet_api?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    username:          ${SPRING_DATASOURCE_USERNAME:root}
+    password:          ${SPRING_DATASOURCE_PASSWORD:Singh@123}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: ${SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE:10}
+      minimum-idle:      ${SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE:2}
+      connection-timeout: 30000
+      connection-test-query: SELECT 1
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: ${SPRING_JPA_SHOW_SQL:false}
+    properties:
+      hibernate:
+        format_sql: true
+
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.xml
+    enabled:    ${SPRING_LIQUIBASE_ENABLED:true}
+
+server:
+  port: ${SERVER_PORT:2003}
+  servlet:
+    context-path: /api
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: when-authorized
+  server:
+    port: ${SERVER_PORT:2003}
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+    tagsSorter: alpha
+    display-request-duration: true
+  show-actuator: false
+
+logging:
+  level:
+    # Root logger — catches everything not matched by a specific rule below
+    root: WARN
+
+    # Your application code — full INFO so business logic is visible
+    com.wallet: ${LOGGING_LEVEL_COM_WALLET:INFO}
+
+    # Keep most of Spring quiet in production
+    org.springframework: ${LOGGING_LEVEL_ORG_SPRINGFRAMEWORK:WARN}
+
+    # --- Startup diagnostics (always keep at INFO) ---
+    # Shows: "Tomcat started on port(s): 2003 with context path '/api'"
+    org.springframework.boot.web.embedded.tomcat: INFO
+
+    # Shows: "Started WalletApplication in X seconds"
+    org.springframework.boot: INFO
+
+    # Shows: Liquibase migration progress
+    liquibase: INFO
+
+    # Shows: HikariCP pool startup and connection info
+    com.zaxxer.hikari: INFO

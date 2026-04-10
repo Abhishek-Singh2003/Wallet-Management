@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Schema creation -->
+    <include file="db/changelog/changes/001-create-wallet-table.xml"/>
+    <include file="db/changelog/changes/002-create-transaction-table.xml"/>
+
+    <!-- Automation -->
+    <include file="db/changelog/changes/003-add-updated-at-trigger.xml"/>
+
+    <!-- Performance -->
+    <include file="db/changelog/changes/004-add-performance-indexes.xml"/>
+
+    <!-- Concurrency -->
+    <include file="db/changelog/changes/005-add-wallet-version-column.xml"/>
+
+</databaseChangeLog>
